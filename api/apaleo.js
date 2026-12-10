@@ -18,7 +18,10 @@ const ALLOWED_PATH_PREFIXES = [
   '/inventory/v1/units',
   '/booking/v1/reservations',
   '/operations/v1/units-condition',
+  '/operations/v1/maintenances',   // v6.10.0: Sperren (OOO/OOS/OOI) — nur lesend, s.u.
 ];
+// Pfade, auf die nur gelesen werden darf.
+const READ_ONLY_PREFIXES = ['/operations/v1/maintenances'];
 
 function isAllowedPath(pathname) {
   return ALLOWED_PATH_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'));
@@ -72,6 +75,9 @@ module.exports = async (req, res) => {
     if (!path) { res.status(400).json({ error: '"path" fehlt' }); return; }
     const urlObj = new URL('https://' + API_HOST + path);
     if (!isAllowedPath(urlObj.pathname)) { res.status(403).json({ error: 'Pfad nicht erlaubt: ' + urlObj.pathname }); return; }
+    if (String(method).toUpperCase() !== 'GET' && READ_ONLY_PREFIXES.some(p => urlObj.pathname === p || urlObj.pathname.startsWith(p + '/'))) {
+      res.status(403).json({ error: 'Nur lesender Zugriff erlaubt: ' + urlObj.pathname }); return;
+    }
 
     const token = await getToken();
     const apiRes = await httpsReq(API_HOST, urlObj.pathname + urlObj.search, method,
